@@ -1,0 +1,22 @@
+# Hasil kompilasi C
+*.exe
+*.o
+*.obj
+*.out
+hh_sim
+
+# Python / grafik
+__pycache__/
+*.pyc
+.venv/
+
+# File sementara & OS
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE / editor
+.vscode/
