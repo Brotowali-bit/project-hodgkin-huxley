@@ -538,7 +538,7 @@ void euler_step(double t, double y[], double dt)
     }
 }
 
-/* Satu langkah RK4 klasik untuk sistem PDB HH; memperbarui y di tempat. */
+/* Satu langkah RK4 klasik untuk sistem PDB HH; I_stim ditahan pada nilai t; memperbarui y di tempat. */
 void rk4_step(double t, double y[], double dt)
 {
     int i;
@@ -548,19 +548,23 @@ void rk4_step(double t, double y[], double dt)
     double k4[NVAR];
     double ytmp[NVAR];
 
+    /* t hanya dipakai untuk I_stim. Tepi pulsa (5 dan 6 ms) jatuh tepat di grid
+       t_k = k * dt, jadi arus konstan sepanjang [t_k, t_k + dt). Keempat tahap
+       memakai t_k agar k4 tidak membaca arus langkah berikutnya di tepi pulsa;
+       tanpa ini galat global RK4 turun menjadi orde 1. */
     hh_rhs(t, y, k1);
     for (i = 0; i < NVAR; i++) {
         ytmp[i] = y[i] + 0.5 * dt * k1[i];
     }
-    hh_rhs(t + 0.5 * dt, ytmp, k2);
+    hh_rhs(t, ytmp, k2);
     for (i = 0; i < NVAR; i++) {
         ytmp[i] = y[i] + 0.5 * dt * k2[i];
     }
-    hh_rhs(t + 0.5 * dt, ytmp, k3);
+    hh_rhs(t, ytmp, k3);
     for (i = 0; i < NVAR; i++) {
         ytmp[i] = y[i] + dt * k3[i];
     }
-    hh_rhs(t + dt, ytmp, k4);
+    hh_rhs(t, ytmp, k4);
     for (i = 0; i < NVAR; i++) {
         y[i] += dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
     }
