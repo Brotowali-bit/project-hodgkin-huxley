@@ -1,4 +1,8 @@
-"""Buat Grafik C1-C3 (V, gerbang, konduktansi) dan C4 (selisih Euler-RK4) dari CSV keluaran C."""
+"""Gambar grafik Bagian C dari data/bagian_c_euler.csv dan data/bagian_c_rk4.csv.
+
+C1 potensial membran V(t), C2 gerbang m, h, n, C3 konduktansi g_Na dan g_K,
+C4 selisih V Euler terhadap RK4. Angkanya dari program C; skrip ini hanya menggambar.
+"""
 import os
 import pandas as pd
 import matplotlib
@@ -11,7 +15,7 @@ WARNA = {"n": "#2b6cb0", "m": "#c0392b", "h": "#2d6a4f"}
 
 
 def cari_root_proyek():
-    """Temukan folder root proyek baik dijalankan dari root maupun dari src/."""
+    """Cari folder utama proyek, baik skrip dijalankan dari folder utama maupun dari src/."""
     script_dir = os.path.dirname(os.path.abspath(__file__))
     if os.path.basename(script_dir) == "src":
         return os.path.dirname(script_dir)
@@ -21,12 +25,12 @@ def cari_root_proyek():
 
 
 def tandai_stimulus(ax):
-    """Arsir selang pulsa arus 5 <= t < 6 ms."""
+    """Arsir selang waktu pulsa arus, 5 <= t < 6 ms."""
     ax.axvspan(5.0, 6.0, color="#f2c94c", alpha=0.25, label=r"$I_{\mathrm{stim}} = 10\ \mu\mathrm{A/cm}^2$")
 
 
 def rapikan(ax, judul, label_y):
-    """Pasang judul, label, batas sumbu waktu, grid, dan legenda."""
+    """Atur judul, label, sumbu waktu 0-30 ms, grid, dan legenda."""
     ax.set_title(judul)
     ax.set_xlabel(r"Waktu $t$ (ms)")
     ax.set_ylabel(label_y)
@@ -36,7 +40,7 @@ def rapikan(ax, judul, label_y):
 
 
 def simpan(fig, out_dir, nama):
-    """Simpan gambar 300 dpi ke folder plots."""
+    """Simpan gambar ke folder plots dengan resolusi 300 dpi."""
     path = os.path.join(out_dir, nama)
     fig.tight_layout(pad=1.5)
     fig.savefig(path, dpi=300, bbox_inches="tight")
@@ -45,6 +49,7 @@ def simpan(fig, out_dir, nama):
 
 
 def main():
+    """Baca kedua CSV, cek isinya (3001 baris tanpa NaN), simpan empat grafik, lalu cetak ringkasan."""
     root_dir = cari_root_proyek()
     eu = pd.read_csv(os.path.join(root_dir, "data", "bagian_c_euler.csv"))
     rk = pd.read_csv(os.path.join(root_dir, "data", "bagian_c_rk4.csv"))
@@ -64,7 +69,7 @@ def main():
         "ytick.labelsize": 9,
     })
 
-    # C1: potensial membran V(t), Euler vs RK4, dengan zoom di sekitar puncak.
+    # C1: V(t) hasil Euler dan RK4, ditambah panel perbesaran di sekitar puncak.
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.5), dpi=300,
                                    gridspec_kw={"width_ratios": [2, 1]})
     tandai_stimulus(ax1)
@@ -82,7 +87,7 @@ def main():
     ax2.legend(loc="lower center", frameon=True, framealpha=0.92)
     simpan(fig, out_dir, "grafik_c1_V.png")
 
-    # C2: variabel gerbang m, h, n (RK4 garis penuh, Euler putus-putus).
+    # C2: gerbang m, h, n. RK4 garis penuh, Euler garis putus-putus.
     fig, ax = plt.subplots(figsize=(8, 4.5), dpi=300)
     tandai_stimulus(ax)
     for x in ("m", "h", "n"):
@@ -94,7 +99,7 @@ def main():
     ax.legend(loc="upper right", ncol=2, frameon=True, framealpha=0.92)
     simpan(fig, out_dir, "grafik_c2_gerbang.png")
 
-    # C3: konduktansi g_Na dan g_K.
+    # C3: konduktansi g_Na dan g_K dengan gaya garis yang sama.
     fig, ax = plt.subplots(figsize=(8, 4.5), dpi=300)
     tandai_stimulus(ax)
     ax.plot(rk["t"], rk["g_Na"], color="#c0392b", linewidth=1.8, label=r"$g_{Na}(t)$ RK4")
@@ -104,7 +109,7 @@ def main():
     rapikan(ax, r"Konduktansi $g_{Na}(t)$ dan $g_K(t)$", r"Konduktansi (mS/cm$^2$)")
     simpan(fig, out_dir, "grafik_c3_konduktansi.png")
 
-    # C4: selisih Euler terhadap RK4.
+    # C4: selisih V Euler dikurangi V RK4 di setiap titik waktu.
     selisih = eu["V"] - rk["V"]
     fig, ax = plt.subplots(figsize=(8, 4.0), dpi=300)
     tandai_stimulus(ax)

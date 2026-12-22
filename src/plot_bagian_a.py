@@ -1,4 +1,7 @@
-"""Buat Grafik A1 (nilai tunak) dan A2 (konstanta waktu) dari CSV keluaran C."""
+"""Gambar grafik Bagian A: nilai tunak (kiri) dan konstanta waktu (kanan) dari data/bagian_a.csv.
+
+Semua angka dihitung oleh program C; skrip ini hanya membaca CSV dan menggambarnya.
+"""
 import os
 import pandas as pd
 import matplotlib
@@ -10,7 +13,7 @@ WARNA = {"n": "#2b6cb0", "m": "#c0392b", "h": "#2d6a4f"}
 
 
 def cari_root_proyek():
-    """Temukan folder root proyek baik dijalankan dari root maupun dari src/."""
+    """Cari folder utama proyek, baik skrip dijalankan dari folder utama maupun dari src/."""
     script_dir = os.path.dirname(os.path.abspath(__file__))
     if os.path.basename(script_dir) == "src":
         return os.path.dirname(script_dir)
@@ -20,7 +23,7 @@ def cari_root_proyek():
 
 
 def atur_sumbu(ax, judul, label_y):
-    """Pasang judul, label, grid, dan penanda V istirahat pada satu sumbu."""
+    """Atur judul, label, grid, dan garis penanda V istirahat untuk satu panel."""
     ax.axvline(V_REST, color="#888888", linestyle=":", linewidth=1.0,
                label=r"$V \approx -65$ mV (istirahat)")
     ax.set_title(judul)
@@ -32,6 +35,7 @@ def atur_sumbu(ax, judul, label_y):
 
 
 def main():
+    """Baca CSV, cek isinya (301 baris tanpa NaN), simpan grafik, lalu cetak tau maksimum."""
     root_dir = cari_root_proyek()
     path_a = os.path.join(root_dir, "data", "bagian_a.csv")
     out_dir = os.path.join(root_dir, "plots")
