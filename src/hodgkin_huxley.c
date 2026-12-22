@@ -1,4 +1,4 @@
-/* Simulasi numerik model Hodgkin-Huxley (C89) - Tahap 2A: Bagian A dan B. */
+/* Simulasi numerik model Hodgkin-Huxley (C89): Bagian A, B, dan C. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -22,6 +22,11 @@
 #define B_DV 1e-5
 #define B_DF_MIN 1e-14
 #define B_MAXIT 100
+#define C_DT 0.01
+#define C_NSTEPS 3000
+#define C_T_ON 5.0
+#define C_T_OFF 6.0
+#define C_I_AMP 10.0
 
 double alpha_n(double V);
 double beta_n(double V);
@@ -43,16 +48,29 @@ double bisection(double a, double b, double tol, int maxit, int *iter);
 double newton(double x0, double tol, int maxit, int *iter);
 int run_bagian_b(const char *filename, double y0[NVAR]);
 
+double g_Na(double m, double h);
+double g_K(double n);
+double I_stim(double t);
+void hh_rhs(double t, const double y[], double dydt[]);
+void euler_step(double t, double y[], double dt);
+void rk4_step(double t, double y[], double dt);
+int run_bagian_c(const char *filename, const double y0[NVAR], int metode,
+                 double *v_peak, double *t_peak);
+
 /* Berkas log iterasi Bagian B agar tanda tangan fungsi sesuai kontrak tim. */
 static FILE *b_log_fp = NULL;
 
-/* Menjalankan Bagian A dan Bagian B, lalu mencetak ringkasan verifikasi. */
+/* Menjalankan Bagian A, B, dan C, lalu mencetak ringkasan verifikasi. */
 int main(void)
 {
     int i;
     int idx_cek[6] = { 89, 90, 91, 119, 120, 121 };
     double V;
     double y0[NVAR];
+    double vp_eu;
+    double tp_eu;
+    double vp_rk;
+    double tp_rk;
 
     if (run_bagian_a("data/bagian_a.csv") != 0) {
         return EXIT_FAILURE;
@@ -73,6 +91,19 @@ int main(void)
     if (run_bagian_b("data/bagian_b_iterasi.csv", y0) != 0) {
         return EXIT_FAILURE;
     }
+
+    printf("\n");
+    if (run_bagian_c("data/bagian_c_euler.csv", y0, 0, &vp_eu, &tp_eu) != 0) {
+        return EXIT_FAILURE;
+    }
+    if (run_bagian_c("data/bagian_c_rk4.csv", y0, 1, &vp_rk, &tp_rk) != 0) {
+        return EXIT_FAILURE;
+    }
+    printf("Bagian C tersimpan di data/bagian_c_euler.csv dan data/bagian_c_rk4.csv (%d titik).\n",
+           C_NSTEPS + 1);
+    printf("Euler : V puncak = %.6f mV pada t = %.2f ms\n", vp_eu, tp_eu);
+    printf("RK4   : V puncak = %.6f mV pada t = %.2f ms\n", vp_rk, tp_rk);
+    printf("Selisih V puncak |Euler - RK4| = %.6f mV\n", fabs(vp_eu - vp_rk));
 
     return EXIT_SUCCESS;
 }
@@ -444,5 +475,151 @@ int run_bagian_b(const char *filename, double y0[NVAR])
     printf("m0 = %.10f\n", y0[2]);
     printf("h0 = %.10f\n", y0[3]);
 
+    return 0;
+}
+
+/* Konduktansi Na+ g_Na = GNA_BAR * m^3 * h (Eq 1), mS/cm^2. */
+double g_Na(double m, double h)
+{
+    return GNA_BAR * m * m * m * h;
+}
+
+/* Konduktansi K+ g_K = GK_BAR * n^4 (Eq 1), mS/cm^2. */
+double g_K(double n)
+{
+    return GK_BAR * n * n * n * n;
+}
+
+/* Arus stimulus, uA/cm^2: C_I_AMP untuk 5 <= t < 6 ms, selain itu 0. */
+double I_stim(double t)
+{
+    /* Toleransi 1e-12 menahan galat representasi t = k * dt di tepi pulsa. */
+    if (t >= C_T_ON - 1e-12 && t < C_T_OFF - 1e-12) {
+        return C_I_AMP;
+    }
+    return 0.0;
+}
+
+/* Ruas kanan sistem PDB HH (Eq 1-4); y = {V, n, m, h}, hasil ke dydt. */
+void hh_rhs(double t, const double y[], double dydt[])
+{
+    double V;
+    double n;
+    double m;
+    double h;
+    double i_na;
+    double i_k;
+    double i_l;
+
+    V = y[0];
+    n = y[1];
+    m = y[2];
+    h = y[3];
+
+    i_na = g_Na(m, h) * (V - ENA);
+    i_k = g_K(n) * (V - EK);
+    i_l = GL_BAR * (V - EL);
+
+    dydt[0] = (I_stim(t) - i_na - i_k - i_l) / CM;
+    dydt[1] = alpha_n(V) * (1.0 - n) - beta_n(V) * n;
+    dydt[2] = alpha_m(V) * (1.0 - m) - beta_m(V) * m;
+    dydt[3] = alpha_h(V) * (1.0 - h) - beta_h(V) * h;
+}
+
+/* Satu langkah Euler eksplisit untuk sistem PDB HH; memperbarui y di tempat. */
+void euler_step(double t, double y[], double dt)
+{
+    int i;
+    double f[NVAR];
+
+    hh_rhs(t, y, f);
+    for (i = 0; i < NVAR; i++) {
+        y[i] += dt * f[i];
+    }
+}
+
+/* Satu langkah RK4 klasik untuk sistem PDB HH; memperbarui y di tempat. */
+void rk4_step(double t, double y[], double dt)
+{
+    int i;
+    double k1[NVAR];
+    double k2[NVAR];
+    double k3[NVAR];
+    double k4[NVAR];
+    double ytmp[NVAR];
+
+    hh_rhs(t, y, k1);
+    for (i = 0; i < NVAR; i++) {
+        ytmp[i] = y[i] + 0.5 * dt * k1[i];
+    }
+    hh_rhs(t + 0.5 * dt, ytmp, k2);
+    for (i = 0; i < NVAR; i++) {
+        ytmp[i] = y[i] + 0.5 * dt * k2[i];
+    }
+    hh_rhs(t + 0.5 * dt, ytmp, k3);
+    for (i = 0; i < NVAR; i++) {
+        ytmp[i] = y[i] + dt * k3[i];
+    }
+    hh_rhs(t + dt, ytmp, k4);
+    for (i = 0; i < NVAR; i++) {
+        y[i] += dt / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
+    }
+}
+
+/* Simulasi Bagian C 0-30 ms; metode 0 = Euler, 1 = RK4; tulis CSV dan puncak V; 0 jika sukses. */
+int run_bagian_c(const char *filename, const double y0[NVAR], int metode,
+                 double *v_peak, double *t_peak)
+{
+    FILE *fp;
+    int i;
+    int k;
+    double t;
+    double y[NVAR];
+
+    fp = fopen(filename, "w");
+    if (fp == NULL) {
+        fprintf(stderr, "Gagal membuka file output: %s\n", filename);
+        return -1;
+    }
+
+    /* Salin y0 agar Euler dan RK4 berangkat dari kondisi awal yang sama. */
+    for (i = 0; i < NVAR; i++) {
+        y[i] = y0[i];
+    }
+
+    *v_peak = y[0];
+    *t_peak = 0.0;
+    fprintf(fp, "t,I_stim,V,n,m,h,g_Na,g_K\n");
+
+    for (k = 0; k <= C_NSTEPS; k++) {
+        /* t_k = k * dt agar batas pulsa 5 dan 6 ms tidak bergeser oleh akumulasi galat. */
+        t = (double)k * C_DT;
+        fprintf(fp, "%.2f,%.1f,%.10f,%.10f,%.10f,%.10f,%.10f,%.10f\n",
+                t, I_stim(t), y[0], y[1], y[2], y[3], g_Na(y[2], y[3]), g_K(y[1]));
+
+        if (y[0] > *v_peak) {
+            *v_peak = y[0];
+            *t_peak = t;
+        }
+        if (!(y[0] > -1e6 && y[0] < 1e6)) {
+            fprintf(stderr, "Simulasi tidak stabil pada t = %.2f ms.\n", t);
+            fclose(fp);
+            return -1;
+        }
+        if (k == C_NSTEPS) {
+            break;
+        }
+
+        if (metode == 0) {
+            euler_step(t, y, C_DT);
+        } else {
+            rk4_step(t, y, C_DT);
+        }
+    }
+
+    if (fclose(fp) != 0) {
+        fprintf(stderr, "Gagal menutup file output: %s\n", filename);
+        return -1;
+    }
     return 0;
 }
