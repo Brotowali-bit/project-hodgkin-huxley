@@ -82,6 +82,7 @@ Potensial istirahat (Eq 17):
 - Bagian C disimpan ke data/bagian_c_euler.csv dan data/bagian_c_rk4.csv dengan header:
   t,I_stim,V,n,m,h,g_Na,g_K
   Ada 3000 langkah (3001 titik data, k = 0 sampai 3000) dengan t = k * dt agar batas pulsa 5 ms dan 6 ms tidak bergeser. Cek baris k = 499, 500, 599, 600; jika selisih representasi IEEE 754 mengganggu tepi pulsa, toleransi 1e-12 bisa dipakai dan dicatat di laporan. Array y0 disalin dulu sebelum dipakai Euler/RK4, dan rk4_step memakai array sementara ytmp.
+  Catatan RK4: di setiap langkah, keempat tahap RK4 memakai arus I_stim(t_k) yang sama, yaitu nilai arus di awal langkah. Pulsa berbentuk kotak dan tepinya (5 ms dan 6 ms) tepat jatuh di titik grid, jadi arus memang konstan di dalam setiap langkah. Kalau tahap k4 membaca I_stim(t_k + dt), tepi pulsa ikut terbaca satu langkah lebih awal dan orde RK4 turun menjadi 1. Dengan arus ditahan per langkah, galat RK4 turun sekitar 16 kali setiap dt dibagi dua (orde 4).
 - Semua perhitungan numerik wajib dijalankan oleh program C dan disimpan ke CSV. Grafik bebas dibuat pakai Python, gnuplot, atau spreadsheet dari CSV tersebut.
 - Luaran akhir: kode sumber .c yang rapi beserta petunjuk kompilasi dan menjalankan program, laporan PDF maksimum 15 halaman di luar lampiran, dan presentasi dengan demo singkat menjalankan program.
 
